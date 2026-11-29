@@ -547,21 +547,10 @@
     const ngay = o2.theo_ngay || [];
     const trang = n.trang || 0;
     const ds = (obj, ten) => Object.entries(obj || {}).map(([k, v]) => ({ ten: t(ten[k] || k), n: v })).sort((a, b) => b.n - a.n);
-    // 237 (R-ST-SV-4): story quá 30 ngày chỉ còn con số tổng (view_count / *_folded). Máy chủ có 237 → kpi có luot_xem_da_gop và lượt xem /
-    // cảm xúc / phiếu đã cộng phần gộp. Chưa có 237 mà kỳ > 15 ngày → "kỳ trước" của ba số đó thiếu phần gộp: không vẽ mũi tên so sánh.
-    const coGop = 'luot_xem_da_gop' in n;
-    const gopNay = Number(n.luot_xem_da_gop) || 0, gopTruoc = Number(tr.luot_xem_da_gop) || 0;
-    const thieuGop = !coGop && (o2.ngay || 30) > 15;
-    const bdGop = (a, b) => (thieuGop ? '' : bienDong(a, b, 'len'));
-    const ghiChu = [
-      ...(coGop && (gopNay || gopTruoc) ? [t('Story đăng quá 30 ngày chỉ còn giữ con số tổng. Lượt xem, cảm xúc và phiếu của chúng vẫn được tính theo ngày đăng story, riêng số người xem thì không đếm lại được.')] : []),
-      ...(thieuGop ? [t('Máy chủ chưa có bản vá 237 nên chưa so được Lượt xem, Cảm xúc và Phiếu bình chọn với kỳ trước.')] : []),
-      ...((ar.nguoi_tat_luu || 0) > 0 ? [t('Story không lưu vào Archive bị xoá hẳn khi hết hạn nên không còn trong các số đếm ở đây.')] : []),
-    ];
     const canhBao = !co.enabled
       ? `<div class="alertbar warn"><div><b>${t('Stories đang TẮT với mọi người')}</b><br>${thu ? `${so(thu)} ${t('người thử (story_rollout) vẫn dùng được — số liệu dưới đây chỉ là nhóm thử.')}` : t('Chưa ai dùng được. Bật bằng cờ story_flags khi sẵn sàng (xem docs/STORIES_V1_RELEASE.md).')}</div></div>` : '';
     const cau = [];
-    if ((n.nguoi_xem || 0) >= 10 && !gopNay) {
+    if ((n.nguoi_xem || 0) >= 10) {
       const p = pct1(n.tra_loi || 0, n.nguoi_xem);
       cau.push({ m: 'info', text: `${t('Trả lời qua chat:')} <b>${so(n.tra_loi || 0)}</b> ${t('tin từ')} ${so(n.nguoi_xem)} ${t('người xem')} (${so(p)}%).` });
     }
@@ -579,13 +568,12 @@
       <div class="tiles pt-tiles">
         ${o(t('Lần đăng'), so(n.lan_dang || 0), bienDong(n.lan_dang, tr.lan_dang, 'len'), `${so(trang)} ${t('trang')}`)}
         ${o(t('Người đăng'), so(n.nguoi_dang || 0), bienDong(n.nguoi_dang, tr.nguoi_dang, 'len'), '', (n.nguoi_dang || 0) < MAU_KHONG_DU)}
-        ${o(t('Lượt xem'), so(n.luot_xem || 0), bdGop(n.luot_xem, tr.luot_xem), `${so(n.nguoi_xem || 0)} ${gopNay ? t('người xem, chỉ đếm story 30 ngày gần đây') : t('người xem')}`)}
-        ${o(t('Cảm xúc'), so(n.cam_xuc || 0), bdGop(n.cam_xuc, tr.cam_xuc), '')}
+        ${o(t('Lượt xem'), so(n.luot_xem || 0), bienDong(n.luot_xem, tr.luot_xem, 'len'), `${so(n.nguoi_xem || 0)} ${t('người xem')}`)}
+        ${o(t('Cảm xúc'), so(n.cam_xuc || 0), bienDong(n.cam_xuc, tr.cam_xuc, 'len'), '')}
         ${o(t('Trả lời qua chat'), so(n.tra_loi || 0), bienDong(n.tra_loi, tr.tra_loi, 'len'), `${so(n.the_tra_loi || 0)} ${t('kèm thẻ')}`)}
-        ${o(t('Phiếu bình chọn'), so(n.phieu_bau || 0), bdGop(n.phieu_bau, tr.phieu_bau), '')}
+        ${o(t('Phiếu bình chọn'), so(n.phieu_bau || 0), bienDong(n.phieu_bau, tr.phieu_bau, 'len'), '')}
         ${o(t('Kết thúc sớm'), so(n.ket_thuc_som || 0), bienDong(n.ket_thuc_som, tr.ket_thuc_som), n.lan_dang ? `${so(pct1(n.ket_thuc_som || 0, n.lan_dang))}%` : '')}
       </div>
-      ${ghiChu.map((g) => `<div class="hint">${g}</div>`).join('')}
       <div class="pt-grid2">
         ${the(t('Lần đăng mỗi ngày'), t('ngày UTC'), cho((W) => cotDoc(ngay.map((x) => x.lan_dang), ngay.map((x) => ngayNgan(x.ngay)), { ten: t('Lần đăng'), W })))}
         ${the(t('Lượt xem mỗi ngày'), t('ngày UTC · cột riêng vì khác thang đo'), cho((W) => cotDoc(ngay.map((x) => x.luot_xem), ngay.map((x) => ngayNgan(x.ngay)), { ten: t('Lượt xem'), mau: 'var(--accent, #B8651C)', W })))}
@@ -1988,11 +1976,7 @@
     const tinhNang = [];
     const stk = d.st && d.st.kpi ? d.st.kpi : null;
     const ssN = (a2, b2) => soVoi(a2, b2, t('so với kỳ trước'));
-    if (stk) {
-      const a2 = stk.nay || {}, b2 = stk.truoc || {};
-      const soDuoc = 'luot_xem_da_gop' in a2 || (Number(d.st.ngay) || 30) <= 15;   // 237: chưa có thì "kỳ trước" của lượt xem / cảm xúc thiếu phần đã gộp → không so
-      tinhNang.push([t('Story'), [[t('Lượt đăng'), a2.lan_dang, b2.lan_dang], [t('Người đăng'), a2.nguoi_dang, b2.nguoi_dang], [t('Lượt xem'), a2.luot_xem, soDuoc ? b2.luot_xem : null], [t('Cảm xúc'), a2.cam_xuc, soDuoc ? b2.cam_xuc : null]], 'phantich/stories']);
-    } else if (may.has('st')) thieu.push(t('Story'));
+    if (stk) { const a2 = stk.nay || {}, b2 = stk.truoc || {}; tinhNang.push([t('Story'), [[t('Lượt đăng'), a2.lan_dang, b2.lan_dang], [t('Người đăng'), a2.nguoi_dang, b2.nguoi_dang], [t('Lượt xem'), a2.luot_xem, b2.luot_xem], [t('Cảm xúc'), a2.cam_xuc, b2.cam_xuc]], 'phantich/stories']); } else if (may.has('st')) thieu.push(t('Story'));
     const skd = d.sk && d.sk.su_kien ? d.sk.su_kien : null;
     if (skd) tinhNang.push([t('Sự kiện'), [[t('Tạo trong kỳ'), skd.tao], [t('Sắp tới hoặc đang diễn ra'), skd.sap_toi], [t('Lượt nhận "sẽ đi"'), skd.dang_ky_di], [t('Người tổ chức'), skd.nguoi_to_chuc]], 'phantich/sukien']); else if (may.has('sk')) thieu.push(t('Sự kiện'));
     const bb = d.bb && d.bb.cap_ban_be != null ? d.bb : null;
