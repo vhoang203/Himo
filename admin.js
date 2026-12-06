@@ -2906,6 +2906,7 @@
         <dl class="kv">
           <dt>${t('Đang bán')}</dt><dd>${onOff(st.sales_enabled)}</dd>
           <dt>${t('Cổng Plus')}</dt><dd>${onOff(st.plus_gates_enforced)}</dd>
+          ${typeof bh.testers_only === 'boolean' ? `<dt>${t('Phạm vi')}</dt><dd>${bh.testers_only ? `<b>${t('chỉ người thử')}</b> (${so(bh.testers)})` : t('mọi người')}</dd>` : ''}
           <dt>${t('Tạm dừng mua mới')}</dt><dd>${onOff(st.purchases_paused)}</dd>
           <dt>${t('Quyền thử nghiệm sandbox')}</dt><dd>${onOff(st.sandbox_tester_access)}</dd>
           <dt>${t('Ưu đãi khi đăng ký (ngày)')}</dt><dd>${so(st.signup_promo_days)}</dd>
@@ -3142,8 +3143,13 @@
     const ql = d.quyen_loi || [], km = d.khuyen_mai || [], sk = d.su_kien || [];
     const tagKm = (g) => (g.thu_luc ? `<span class="tag">${t('đã thu')}</span>` : g.dang_hieu_luc ? `<span class="tag ok">${t('đang hiệu lực')}</span>` : `<span class="tag">${t('hết hạn')}</span>`);
     const chiOwner = { forbidden: t('Chỉ chủ dự án (owner) cấp hoặc thu được khuyến mãi.') };
+    // PLUS-P2 (rà production 06/12): đang thí điểm mà người này ngoài danh sách thử → Plus có trên giấy nhưng tính năng vẫn khoá. Máy chủ chưa có 249 thì không hiện gì.
+    const ngoaiThiDiem = d.thi_diem === true && d.trong_pham_vi === false;
+    const canhBaoThiDiem = t('Đang thí điểm, chỉ người trong danh sách thử dùng được Plus. Người này không có trong danh sách nên mọi tính năng Plus vẫn khoá, kể cả khi được cấp Plus.');
     modalRong(`<h2>${t('Plus / thanh toán của')} ${esc(u.display_name || '')}</h2>
       <p>${t('Đã ghi nhật ký.')} ${t('Plus tới:')} <b>${ngay172(d.plus_until)}</b>${d.la_tester ? ` <span class="tag">${t('tài khoản thử thanh toán')}</span>` : ''}</p>
+      ${ngoaiThiDiem ? `<div class="alertbar warn"><div>${canhBaoThiDiem}</div></div>` : ''}
+      ${d.sandbox_tinh === false && ql.some((e) => e.moi_truong === 'SANDBOX') ? `<div class="hint">${t('Lần mua thử (sandbox) của người này không mở Plus, vì chỉ người trong danh sách thử mới được tính khi quyền thử nghiệm sandbox đang bật.')}</div>` : ''}
       <div class="sec"><h2>${t('Quyền lợi từ cửa hàng')}</h2></div>
       <div class="list">${ql.length ? ql.map((e) => `<div class="item" style="cursor:default"><span class="t"><span class="n">${esc(e.san_pham)} · ${esc(e.cua_hang)}${e.moi_truong === 'SANDBOX' ? ' <span class="tag warn">sandbox</span>' : ''}</span>
         <span class="s" style="white-space:normal">${t('hết hạn')} ${ngay172(e.het_han)} · ${e.tu_gia_han ? t('tự gia hạn') : t('không gia hạn')}${e.hoan_tien_luc ? ` · <b style="color:var(--danger)">${t('đã hoàn tiền')} ${ngay172(e.hoan_tien_luc)}</b>` : ''}${e.loi_thanh_toan_luc ? ` · <b style="color:var(--danger)">${t('lỗi thanh toán từ')} ${ngay172(e.loi_thanh_toan_luc)}</b>` : ''}</span></span></div>`).join('') : `<div class="empty">${t('Chưa mua gói nào.')}</div>`}</div>
@@ -3167,13 +3173,13 @@
         // 22/11 (mục 48, PLUS-7, chủ dự án chọn "a"): ngày cấp NỐI sau hạn hiện tại (gói 229). Người đang có hơn 366 ngày thì lần cấp này không thêm được (trần 366 ngày / lần) — nói rõ.
         const truocMs = d.plus_until ? new Date(d.plus_until).getTime() : 0;
         const conPlus = truocMs > Date.now();
-        const ld = await hoiLyDoViec(`${t('Cấp Plus')} ${ngay} ${t('ngày')}: ${u.display_name || ''}`, `${t('Người này có HIMO Plus tới hết thời hạn cấp. Việc cấp được ghi vào nhật ký kèm tên bạn.')}${conPlus ? ` ${t('Người này đang có Plus tới')} ${ngay172(d.plus_until)}. ${t('Ngày cấp sẽ nối thêm sau ngày đó.')}` : ''}`, t('Cấp Plus'));
+        const ld = await hoiLyDoViec(`${t('Cấp Plus')} ${ngay} ${t('ngày')}: ${u.display_name || ''}`, `${t('Người này có HIMO Plus tới hết thời hạn cấp. Việc cấp được ghi vào nhật ký kèm tên bạn.')}${conPlus ? ` ${t('Người này đang có Plus tới')} ${ngay172(d.plus_until)}. ${t('Ngày cấp sẽ nối thêm sau ngày đó.')}` : ''}${ngoaiThiDiem ? ` ${canhBaoThiDiem}` : ''}`, t('Cấp Plus'));
         if (!ld) return;
         const kq = await goiNhayCam('admin_plus_cap', { p_user: u.id, p_loai: loai, p_ngay: ngay, p_ly_do: ld }, chiOwner);
         if (kq) {
           const sauMs = kq.plus_until ? new Date(kq.plus_until).getTime() : 0;
           if (conPlus && sauMs <= truocMs + 60_000) toast(`${t('Plus vẫn tới')} ${fmtDate(kq.plus_until)}. ${t('Người này đã có Plus hơn 366 ngày nên lần cấp này không thêm được ngày.')}`);
-          else toast(`${t('Đã cấp Plus tới')} ${fmtDate(kq.plus_until)}`);
+          else toast(`${t('Đã cấp Plus tới')} ${fmtDate(kq.plus_until)}${ngoaiThiDiem ? `. ${t('Tính năng Plus của người này vẫn khoá vì họ ngoài danh sách thử.')}` : ''}`);
         }
       };
       m.querySelectorAll('[data-thu-km]').forEach((b) => { b.onclick = async () => {
