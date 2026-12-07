@@ -12,6 +12,7 @@ window.HIMO_EN1 = {
   "sự kiện": "event",
   "người": "person",
   "người dùng": "user",
+  "người đã dịch tháng này": "person translated this month",
   "thông báo trong 24 giờ": "notification in 24 hours",
   "tin nhắn 24 giờ qua": "message in the last 24 hours",
   "tổng tài khoản": "account in total",

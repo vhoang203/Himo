@@ -2792,10 +2792,8 @@
     if ((location.hash.replace(/^#/, '').split('/')[0] || 'tongquan') !== 'hethong') return;
     const hc = sy.hang_cho || {}; const d = sy.dich || {}; const tb = sy.thong_bao || {};
     const ka = sy.kho_anh || {}; const hr = sy.hang_rao || {};
-    const tyLeDich = pct(d.ky_tu_thang, d.han_muc_deepl_free);
     main.innerHTML = khung(`${t('Vận hành')}`, `${t('Hàng chờ, hạn mức dịch vụ ngoài, và hàng rào bảo mật — những thứ hỏng âm thầm nếu không ai nhìn.')}`, `
       ${baoMat}
-      ${tyLeDich >= 80 ? `<div class="alertbar warn"><div><b>${t('Hạn mức dịch đã dùng')} ${tyLeDich}%</b><br>${t('Gói DeepL miễn phí là 500.000 ký tự/tháng. Hết hạn mức thì nút Dịch tự ẩn, app không lỗi.')}</div></div>` : ''}
       ${hc.ket_qua_2h > 0 ? `<div class="alertbar warn"><div><b>${hc.ket_qua_2h} ${t('ảnh kẹt ở "đang chờ" quá 2 giờ')}</b><br>${t('Thường là Sightengine hết hạn mức hoặc Edge Function lỗi. Duyệt tay ở nhóm An toàn, và xem Edge Functions → Logs.')}</div></div>` : ''}
       ${hr.ham_ho_cho_public > 0 ? `<div class="alertbar"><div><b>${hr.ham_ho_cho_public} ${t('hàm đang mở cho mọi người')}</b><br>${t('Có bản vá nào quên')} <code>seal_api()</code>${t('. Báo ngay cho Claude.')}</div></div>` : ''}
       <div class="card">
@@ -2808,11 +2806,13 @@
         </div>
       </div>
       <div class="card">
-        <div class="sec"><h2>${t('Dịch tin nhắn')}</h2><span class="hint">${t('DeepL, gói miễn phí 500.000 ký tự/tháng')}</span></div>
-        <div class="funnel"><div class="fstep"><span>${t('Tháng này')}</span>
-          <span class="bar"><i style="width:${Math.min(100, tyLeDich)}%"></i></span>
-          <span class="n">${so(d.ky_tu_thang)} / ${so(d.han_muc_deepl_free)} · ${tyLeDich}%</span></div></div>
-        <div class="hint" style="margin-top:8px">${t('Hôm nay')} ${so(d.ky_tu_hom_nay)} ${t('ký tự ·')} ${so(d.nguoi_dung_thang)} ${t('người dùng nút Dịch trong tháng.')}</div>
+        <div class="sec"><h2>${t('Dịch tin nhắn')}</h2><span class="hint">${t('tính tiền theo số ký tự đã dịch')}</span></div>
+        <div class="tiles">
+          <div class="tile"><div class="v">${so(d.ky_tu_thang)}</div><div class="l">${t('ký tự đã dịch tháng này')}</div></div>
+          <div class="tile"><div class="v">${so(d.ky_tu_hom_nay)}</div><div class="l">${t('ký tự đã dịch hôm nay')}</div></div>
+          <div class="tile"><div class="v">${so(d.nguoi_dung_thang)}</div><div class="l">${dem(d.nguoi_dung_thang, 'người đã dịch tháng này')}</div></div>
+        </div>
+        <div class="hint" style="margin-top:8px">${t('Dịch vụ dịch không có hạn mức tháng. Dịch càng nhiều ký tự thì tiền càng tăng.')}</div>
       </div>
       <div class="card">
         <div class="sec"><h2>${t('Thông báo đẩy')}</h2></div>
@@ -3146,9 +3146,15 @@
     // PLUS-P2 (rà production 06/12): đang thí điểm mà người này ngoài danh sách thử → Plus có trên giấy nhưng tính năng vẫn khoá. Máy chủ chưa có 249 thì không hiện gì.
     const ngoaiThiDiem = d.thi_diem === true && d.trong_pham_vi === false;
     const canhBaoThiDiem = t('Đang thí điểm, chỉ người trong danh sách thử dùng được Plus. Người này không có trong danh sách nên mọi tính năng Plus vẫn khoá, kể cả khi được cấp Plus.');
+    // D2-PLUS-2 (rà production 06/12): người đang trả gói cửa hàng tự gia hạn còn hạn → ngày cấp nối sau kỳ hiện tại, rồi kỳ gia hạn kế tiếp trùng lên
+    // đúng những ngày đó. Cửa hàng vẫn thu tiền. Sandbox không được tính (sandbox_tinh = false) thì bỏ qua. Gói đang ân hạn không có trong dữ liệu (chỉ het_han).
+    const goiTuGiaHan = ql.filter((e) => e.tu_gia_han && !e.hoan_tien_luc && e.het_han && new Date(e.het_han).getTime() > Date.now()
+      && !(e.moi_truong === 'SANDBOX' && d.sandbox_tinh === false)).sort((a, b) => new Date(b.het_han) - new Date(a.het_han))[0] || null;
+    const canhBaoTuGiaHan = goiTuGiaHan ? `${t('Người này đang trả gói tự gia hạn qua cửa hàng, kỳ này tới')} ${ngay172(goiTuGiaHan.het_han)}. ${t('Cửa hàng vẫn thu tiền mỗi kỳ, và mỗi lần gia hạn thì kỳ mới trùng lên những ngày được cấp, nên Plus của người này gần như không dài thêm. Muốn bù thật thì hướng dẫn họ xin hoàn tiền qua cửa hàng.')}` : '';
     modalRong(`<h2>${t('Plus / thanh toán của')} ${esc(u.display_name || '')}</h2>
       <p>${t('Đã ghi nhật ký.')} ${t('Plus tới:')} <b>${ngay172(d.plus_until)}</b>${d.la_tester ? ` <span class="tag">${t('tài khoản thử thanh toán')}</span>` : ''}</p>
       ${ngoaiThiDiem ? `<div class="alertbar warn"><div>${canhBaoThiDiem}</div></div>` : ''}
+      ${canhBaoTuGiaHan && d.quyen_cap ? `<div class="alertbar warn"><div>${canhBaoTuGiaHan}</div></div>` : ''}
       ${d.sandbox_tinh === false && ql.some((e) => e.moi_truong === 'SANDBOX') ? `<div class="hint">${t('Lần mua thử (sandbox) của người này không mở Plus, vì chỉ người trong danh sách thử mới được tính khi quyền thử nghiệm sandbox đang bật.')}</div>` : ''}
       <div class="sec"><h2>${t('Quyền lợi từ cửa hàng')}</h2></div>
       <div class="list">${ql.length ? ql.map((e) => `<div class="item" style="cursor:default"><span class="t"><span class="n">${esc(e.san_pham)} · ${esc(e.cua_hang)}${e.moi_truong === 'SANDBOX' ? ' <span class="tag warn">sandbox</span>' : ''}</span>
@@ -3173,7 +3179,7 @@
         // 22/11 (mục 48, PLUS-7, chủ dự án chọn "a"): ngày cấp NỐI sau hạn hiện tại (gói 229). Người đang có hơn 366 ngày thì lần cấp này không thêm được (trần 366 ngày / lần) — nói rõ.
         const truocMs = d.plus_until ? new Date(d.plus_until).getTime() : 0;
         const conPlus = truocMs > Date.now();
-        const ld = await hoiLyDoViec(`${t('Cấp Plus')} ${ngay} ${t('ngày')}: ${u.display_name || ''}`, `${t('Người này có HIMO Plus tới hết thời hạn cấp. Việc cấp được ghi vào nhật ký kèm tên bạn.')}${conPlus ? ` ${t('Người này đang có Plus tới')} ${ngay172(d.plus_until)}. ${t('Ngày cấp sẽ nối thêm sau ngày đó.')}` : ''}${ngoaiThiDiem ? ` ${canhBaoThiDiem}` : ''}`, t('Cấp Plus'));
+        const ld = await hoiLyDoViec(`${t('Cấp Plus')} ${ngay} ${t('ngày')}: ${u.display_name || ''}`, `${t('Người này có HIMO Plus tới hết thời hạn cấp. Việc cấp được ghi vào nhật ký kèm tên bạn.')}${conPlus ? ` ${t('Người này đang có Plus tới')} ${ngay172(d.plus_until)}. ${t('Ngày cấp sẽ nối thêm sau ngày đó.')}` : ''}${canhBaoTuGiaHan ? ` ${canhBaoTuGiaHan}` : ''}${ngoaiThiDiem ? ` ${canhBaoThiDiem}` : ''}`, t('Cấp Plus'));
         if (!ld) return;
         const kq = await goiNhayCam('admin_plus_cap', { p_user: u.id, p_loai: loai, p_ngay: ngay, p_ly_do: ld }, chiOwner);
         if (kq) {
@@ -3184,7 +3190,13 @@
       };
       m.querySelectorAll('[data-thu-km]').forEach((b) => { b.onclick = async () => {
         const id = b.dataset.thuKm;
-        const ld = await hoiLyDoViec(`${t('Thu khuyến mãi của')} ${u.display_name || ''}`, t('Khuyến mãi này hết hiệu lực ngay; Plus của người này được tính lại. Việc thu được ghi vào nhật ký kèm tên bạn.'), t('Thu'), true);
+        // D2-PLUS-2: khuyến mãi cấp SAU khi khuyến mãi này còn chạy đã tính hạn nối sau nó (gói 229) → thu khuyến mãi này không làm Plus ngắn lại.
+        const g0 = km.find((g) => String(g.id) === id);
+        const msG = (x) => (x ? new Date(x).getTime() : NaN);
+        const noiSau = g0 ? km.filter((g) => g !== g0 && !g.thu_luc && msG(g.tu) > msG(g0.tu) && msG(g.tu) < msG(g0.den) && msG(g.den) > Date.now())
+          .sort((a, b) => msG(b.den) - msG(a.den))[0] : null;
+        const chuNoiSau = noiSau ? ` ${t('Còn một khuyến mãi khác cấp sau khuyến mãi này, tới')} ${ngay172(noiSau.den)}. ${t('Hạn của nó đã cộng cả những ngày của khuyến mãi này, nên thu khuyến mãi này không làm Plus của người này ngắn lại. Muốn bớt ngày thì thu cả khuyến mãi đó.')}` : '';
+        const ld = await hoiLyDoViec(`${t('Thu khuyến mãi của')} ${u.display_name || ''}`, `${t('Khuyến mãi này hết hiệu lực ngay; Plus của người này được tính lại. Việc thu được ghi vào nhật ký kèm tên bạn.')}${chuNoiSau}`, t('Thu'), true);
         if (!ld) return;
         const kq = await goiNhayCam('admin_plus_thu', { p_id: id, p_ly_do: ld }, chiOwner);
         if (kq) toast(t('Đã thu khuyến mãi.'));

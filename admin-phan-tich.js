@@ -1832,7 +1832,8 @@
       if (b > 0 && ga >= 20 && gb >= 20 && Math.abs(a - b) / b >= 0.2 && demKhac(ga, gb)) them(a > b ? 'tot' : 'xau', a > b ? 4 : 7, `${t('Doanh thu gộp')} ${a > b ? t('tăng') : t('giảm')} ${so(Math.round(Math.abs(pct1(a - b, b))))}% ${t('so với kỳ trước')} (${t('kỳ này gồm cả hôm nay chưa hết ngày')}).`, 'solieu/doanhthu');
       if (n0(tb2.sap_het_7d) > 0 && n0(tb2.dang_tra) > 0 && n0(tb2.sap_het_7d) / n0(tb2.dang_tra) >= 0.1) them('tt', 3, `${t('Thuê bao sẽ hết hạn trong 7 ngày tới')}: ${so(tb2.sap_het_7d)} (${so(pct1(n0(tb2.sap_het_7d), n0(tb2.dang_tra)))}% ${t('thuê bao đang còn hạn')}).`, 'solieu/doanhthu');
     }
-    for (const [ten, a, b] of [[t('Cơ sở dữ liệu'), sc.db_bytes, sc.db_gioi_han], [t('Kho ảnh và video'), kho, sc.kho_gioi_han], [t('Dịch tháng này (DeepL miễn phí)'), sys.dich && sys.dich.ky_tu_thang, sys.dich && sys.dich.han_muc_deepl_free]]) {
+    // D2-QT-1 (rà production 06/12): dịch không có hạn mức tháng (tính tiền theo ký tự) → không so với "hạn mức".
+    for (const [ten, a, b] of [[t('Cơ sở dữ liệu'), sc.db_bytes, sc.db_gioi_han], [t('Kho ảnh và video'), kho, sc.kho_gioi_han]]) {
       if (a != null && n0(b) && n0(a) / n0(b) >= nguongSc().vang / 100) them('xau', 6, `${ten} ${t('đã dùng')} ${so(Math.round((n0(a) / n0(b)) * 100))}% ${t('hạn mức. Cần nâng gói hoặc dọn bớt.')}`, 'hethong/vanhanh');
     }
     const thuTu = { xau: 0, tot: 1, tt: 2 };
@@ -2010,13 +2011,13 @@
     const heThongThe = tqThe(t('Dung lượng và hạn mức'), t('xanh dưới 80% · vàng từ 80% · đỏ từ 95%'),
       `<div class="tq-luoi3">${sc.db_gioi_han ? thuoc(t('Cơ sở dữ liệu'), sc.db_bytes, sc.db_gioi_han, `${mb(sc.db_bytes)} / ${mb(sc.db_gioi_han)}`) : ''}
         ${sc.kho_gioi_han ? thuoc(t('Kho ảnh và video'), kho, sc.kho_gioi_han, `${mb(kho)} / ${mb(sc.kho_gioi_han)}`) : ''}
-        ${sys.dich ? thuoc(t('Dịch tháng này (DeepL miễn phí)'), sys.dich.ky_tu_thang, sys.dich.han_muc_deepl_free, `${so(n0(sys.dich.ky_tu_thang))} / ${so(n0(sys.dich.han_muc_deepl_free))} ${t('ký tự')}`) : ''}</div>
+        ${sys.dich ? `<div class="tq-thuoc tq-thuoc-vong" style="justify-content:center"><div><div style="font-size:28px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums">${so(n0(sys.dich.ky_tu_thang))}</div><div class="tq-tl"><span>${t('Ký tự đã dịch tháng này')}</span></div><div class="hint">${t('tính tiền theo ký tự, không có hạn mức tháng')}</div></div></div>` : ''}</div>
       ${sys.thong_bao ? `<div class="tq-mini tq-mt">${[[t('máy nhận thông báo'), sys.thong_bao.co_token], [t('thông báo 24 giờ qua'), sys.thong_bao.gui_24h], [t('chưa đọc'), sys.thong_bao.chua_doc]].map(([a, b]) => `<span>${esc(a)} <b>${so(n0(b))}</b></span>`).join('')}</div>` : ''}
       ${thieu.length ? `<div class="tq-thieu"><b>${t('Chưa hiện vì máy chủ chưa có bản vá')}:</b> ${thieu.map(esc).join(' · ')}</div>` : ''}`,
       { cot: 12, go: 'hethong/vanhanh' });
     const phanTram = (a, b) => (a != null && n0(b) ? Math.round((n0(a) / n0(b)) * 100) : null);
     const ptHe = (a, b) => { if (a == null || !n0(b)) return '—'; const x = (n0(a) / n0(b)) * 100; return x > 0 && x < 1 ? '<1' : phanTram(a, b); };   // giống chữ trong vòng: phần rất nhỏ ghi <1 %
-    const tomHe = [sc.db_gioi_han ? `${t('Cơ sở dữ liệu')} ${ptHe(sc.db_bytes, sc.db_gioi_han)}%` : '', kho != null && sc.kho_gioi_han ? `${t('kho ảnh')} ${ptHe(kho, sc.kho_gioi_han)}%` : '', sys.dich ? `${t('dịch')} ${ptHe(sys.dich.ky_tu_thang, sys.dich.han_muc_deepl_free)}%` : ''].filter(Boolean).join(' · ');
+    const tomHe = [sc.db_gioi_han ? `${t('Cơ sở dữ liệu')} ${ptHe(sc.db_bytes, sc.db_gioi_han)}%` : '', kho != null && sc.kho_gioi_han ? `${t('kho ảnh')} ${ptHe(kho, sc.kho_gioi_han)}%` : ''].filter(Boolean).join(' · ');
 
     // ================================================================ ĐIỀU ĐÁNG CHÚ Ý
     const nx = tqNhanXet({ tat, tron, tronT, coTruoc, cl, vh, dt, sc, kho, sys, tuNgay, dinh, nho, tbDau });
@@ -2079,7 +2080,7 @@
   const SC_TEN = {
     db_cpu: 'CPU cơ sở dữ liệu', db_ram: 'RAM cơ sở dữ liệu', db_dia: 'Đĩa cơ sở dữ liệu', db_ket_noi: 'Kết nối Postgres', db_pooler: 'Pooler (client đang nối)',
     realtime_ket_noi: 'Kết nối Realtime', realtime_tin_giay: 'Tin Realtime mỗi giây', kho_luu_tru: 'Kho lưu trữ (ảnh, video)', egress: 'Băng thông ra (egress)',
-    auth_thu: 'Thư Auth (mã đăng ký, đặt lại mật khẩu)', auth_thu_hong: 'Thư Auth gửi hỏng', edge_luot: 'Lượt gọi Edge Functions', day: 'Thông báo đẩy',
+    auth_thu: 'Thư Auth (mã đăng ký, đặt lại mật khẩu)', auth_thu_hong: 'Thư Auth gửi hỏng', edge_luot: 'Lượt gọi Edge Functions', edge_lich_hong: 'Lịch gọi Edge trả lỗi', day: 'Thông báo đẩy',
     sightengine: 'Kiểm duyệt ảnh (Sightengine)', dich: 'Dịch tin nhắn', livekit_phut: 'Phút gọi (LiveKit)', livekit_dong_thoi: 'Người gọi cùng lúc (LiveKit)',
     revenuecat: 'Doanh thu theo dõi (RevenueCat)', nguoi_mau: 'Người dùng hoạt động trong tháng (MAU)',
   };
@@ -2092,7 +2093,7 @@
     realtime_ket_noi: 'Tắt chặn chi Realtime và chuyển kênh hộp thư sang Broadcast', realtime_tin_giay: 'Tắt chặn chi Realtime để nâng trần tin mỗi giây',
     kho_luu_tru: 'Xem ảnh / video cũ có dọn được không, phần vượt tính theo GB', egress: 'Bật bộ nhớ đệm ảnh, xem đường gọi tốn băng thông, phần vượt tính theo GB',
     auth_thu: 'Nâng gói gửi thư và tăng hạn gửi thư của Auth', auth_thu_hong: 'Mở nhật ký Auth xem mã lỗi. 535 nghĩa là khoá SMTP của Resend sai hoặc đã bị thu hồi',
-    edge_luot: 'Xem hàm nào gọi nhiều nhất, phần vượt tính theo triệu lượt', day: 'Xem mã lỗi ở Hệ thống, Vận hành. InvalidCredentials nghĩa là khoá APNs trên EAS hỏng',
+    edge_luot: 'Xem hàm nào gọi nhiều nhất, phần vượt tính theo triệu lượt', edge_lich_hong: 'Mở nhật ký Edge xem hàm nào trả lỗi. 401 thường là khoá trong Vault sai', day: 'Xem mã lỗi ở Hệ thống, Vận hành. InvalidCredentials nghĩa là khoá APNs trên EAS hỏng',
     sightengine: 'Nâng gói Sightengine', dich: 'Đặt ngân sách và cảnh báo cho dịch vụ dịch', livekit_phut: 'Nâng gói LiveKit', livekit_dong_thoi: 'Nâng gói LiveKit',
     revenuecat: 'Chỉ để biết, không cần làm gì', nguoi_mau: 'Phần vượt tính theo từng MAU, xem lại chặn chi của tổ chức',
   };
