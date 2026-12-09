@@ -125,7 +125,7 @@
       return `<g class="pt-bar" tabindex="0" data-tip="${esc(dong)}"><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>`
         + (v ? `<path d="${bar(L + i * bw + 1, y(v), rong, h)}" fill="${mau}"/>` : `<rect x="${L + i * bw + 1}" y="${H - B - 1}" width="${rong}" height="1" fill="var(--line2)"/>`)
         + `<title>${esc(dong)}</title></g>`
-        + ((i % bn === 0 || (i === n - 1 && (n - 1) % bn >= bn / 2)) ? `<text class="pt-ax" x="${L + i * bw + bw / 2}" y="${H - 7}" text-anchor="middle">${esc(nhan[i])}</text>` : '');
+        + ((i === 0 || i === n - 1 || (i % bn === 0 && n - 1 - i >= bn)) ? `<text class="pt-ax" x="${L + i * bw + bw / 2}" y="${H - 7}" text-anchor="middle">${esc(nhan[i])}</text>` : '');
     }).join('');
     return `<svg class="pt-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ten)}">${luoi}${cots}</svg>`;
   }
@@ -923,7 +923,7 @@
 
   /** Tệp CSV của đúng những gì đang hiện (số tổng hợp; nhóm dưới 5 người ghi "<5"). */
   function cdCsv(o, cd) {
-    const o1 = (s) => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
+    const o1 = csvO;
     const dong = [[t('Chân dung người dùng HIMO'), o.luc || ''], [t('Bộ lọc'), cdLocDangBat(cd).map((x) => x.ten).join('; ') || t('không lọc')],
       [t('Số người khớp bộ lọc'), o.tong], [t('Tổng người dùng'), o.tong_tat_ca], [], [t('Chiều'), t('Nhóm'), t('Số người'), '%']];
     Object.keys(o.chieu || {}).sort().forEach((chieu) => {
@@ -1115,7 +1115,7 @@
   }
 
   function dtCsv(o) {
-    const o1 = (s) => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
+    const o1 = csvO;
     const tg = o.tong || {}, tb = o.thue_bao || {};
     const dong = [[t('Doanh thu HIMO Plus'), o.luc || ''], [t('Kỳ'), `${o.tu_ngay} → ${o.den_ngay}`, o.tz], [t('Môi trường'), o.moi_truong], [],
       [t('Doanh thu gộp (USD)'), tg.gop], [t('Hoàn tiền (USD)'), tg.hoan], [t('Doanh thu ròng (USD)'), tg.rong], [t('Thực nhận ước tính (USD)'), tg.thuc_nhan],
@@ -1601,7 +1601,7 @@
     const hien = (v) => (tien ? tien(v) : so(v));
     const luoi = ticks.map((v) => `<line class="pt-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="pt-ax" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${esc(tien ? tien(v, true) : so(v))}</text>`).join('');
     const bn = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(W / 74))));
-    const truc = (nhanTruc || nhan).map((s, i) => (i % bn === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < bn / 2) ? `<text class="pt-ax" x="${x(i)}" y="${H - 7}" text-anchor="${i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${esc(s)}</text>` : '').join('');
+    const truc = (nhanTruc || nhan).map((s, i) => (i % bn === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < bn) ? `<text class="pt-ax" x="${x(i)}" y="${H - 7}" text-anchor="${i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${esc(s)}</text>` : '').join('');
     let defs = '';
     const net = chuoi.map((c) => {
       let d = ''; let dang = false; let dau = null, cuoi = null;
@@ -1646,7 +1646,7 @@
       });
       const dong = [c.nhan, ...lop.map((l, j) => `${l.ten}: ${so(n0(c.phan[j]))}`)].join('\n');
       return `<g class="pt-bar" data-tip="${esc(dong)}"><rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>${parts || `<rect x="${x0}" y="${H - B - 1}" width="${rong}" height="1" fill="var(--line2)"/>`}</g>`
-        + ((i % bn === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < bn / 2) ? `<text class="pt-ax" x="${L + i * bw + bw / 2}" y="${H - 7}" text-anchor="middle">${esc(c.nhan)}</text>` : '');
+        + ((i % bn === 0 || i === n - 1) && !(i !== n - 1 && n - 1 - i < bn) ? `<text class="pt-ax" x="${L + i * bw + bw / 2}" y="${H - 7}" text-anchor="middle">${esc(c.nhan)}</text>` : '');
     }).join('');
     return `<svg class="pt-svg tq-svg" viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="${esc(tomTat || lop.map((l) => l.ten).join(', '))}">${luoi}${cots}</svg>`;
   }
@@ -2008,7 +2008,7 @@
     const sys = d.sys || {};
     const kho = sc.kho ? Object.values(sc.kho).reduce((a, x2) => a + n0(x2 && x2.bytes), 0) : null;          // null = máy chủ không đọc được kho → không đoán
     const mb = (v) => `${so(Math.round(n0(v) / 1048576))} MB`;
-    const heThongThe = tqThe(t('Dung lượng và hạn mức'), t('xanh dưới 80% · vàng từ 80% · đỏ từ 95%'),
+    const heThongThe = tqThe(t('Dung lượng và hạn mức'), `${t('xanh dưới')} ${nguongSc().vang}% · ${t('vàng từ')} ${nguongSc().vang}% · ${t('đỏ từ')} ${nguongSc().do}%`,
       `<div class="tq-luoi3">${sc.db_gioi_han ? thuoc(t('Cơ sở dữ liệu'), sc.db_bytes, sc.db_gioi_han, `${mb(sc.db_bytes)} / ${mb(sc.db_gioi_han)}`) : ''}
         ${sc.kho_gioi_han ? thuoc(t('Kho ảnh và video'), kho, sc.kho_gioi_han, `${mb(kho)} / ${mb(sc.kho_gioi_han)}`) : ''}
         ${sys.dich ? `<div class="tq-thuoc tq-thuoc-vong" style="justify-content:center"><div><div style="font-size:28px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums">${so(n0(sys.dich.ky_tu_thang))}</div><div class="tq-tl"><span>${t('Ký tự đã dịch tháng này')}</span></div><div class="hint">${t('tính tiền theo ký tự, không có hạn mức tháng')}</div></div></div>` : ''}</div>

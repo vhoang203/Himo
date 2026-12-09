@@ -570,6 +570,9 @@
   // không liên quan.
   // Thứ tự (15/11): việc phải làm hằng ngày đứng trước, phần để hiểu người dùng đứng sau, kỹ thuật cuối cùng. `muc` = tên mục
   // trên thanh bên (màn rộng). Trong An toàn: hàng đợi có hạn trước (báo cáo, ảnh, xác minh, quét Story), rồi mới tới tra cứu.
+  // 08/12/2026, chủ dự án: "chỉ tắt stories trên web admin vì sau này cần add lại sau". Stories đã bỏ khỏi app 1.6.0: ẩn Quét Story (An toàn),
+  // Stories (Phân tích) và ô Story ở Tổng quan (không gọi admin_pt_stories). Mã giữ nguyên, bật lại thì đổi thành true.
+  const STORIES_BAT = false;
   const NHOM = [
     { k: 'tongquan',  ten: 'Tổng quan', subs: [] },
     { k: 'antoan',    ten: 'An toàn',   badge: 'badgeReports', muc: 'Việc hằng ngày',
@@ -585,6 +588,7 @@
     { k: 'hethong',   ten: 'Hệ thống', muc: 'Kỹ thuật',
       subs: [['vanhanh', 'Vận hành'], ['succhua', 'Sức chứa & nâng cấp'], ['nhatky', 'Nhật ký'], ['nuoc', 'Nước chỉ trực tuyến'], ['chongvuot', 'Chứng thực & giới hạn']] },
   ];
+  if (!STORIES_BAT) for (const n of NHOM) n.subs = n.subs.filter(([k]) => !(n.k === 'antoan' && k === 'quetstory') && !(n.k === 'phantich' && k === 'stories'));
   // Biểu tượng của thanh bên: SVG vẽ tay, nằm ngay trong trang (CSP không cho tải từ ngoài).
   const BT = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const ICON = {
@@ -857,12 +861,11 @@
     const [s, sf, g, cd, dthu, vh, cl, sy, st, sk, bb] = await Promise.all([
       rpc('admin_stats', { p_days: 14 }), rpc('admin_safety'), cham('g', () => rpc('admin_growth', { p_days: Math.min(180, Math.max(ky * 2, 42)) })),   // kỳ này + kỳ trước + ≥ 6 tuần làm mốc "cùng thứ"
       cham('cd', () => rpc('admin_pt_chan_dung', { p_loc: {} }).catch(() => null)),     // 167: máy chủ chưa có → không hiện thẻ "Người dùng là ai"
-      ky === 30 ? rpc('admin_doanh_thu', { p_loc: { ngay: 30, tz: muiGio() } }).catch(() => null)   // 168: chưa có / không có quyền → không hiện khối Doanh thu
-        : rpc('admin_doanh_thu', { p_loc: { ngay: ky, tz: muiGio() } }).catch(() => null),
+      rpc('admin_doanh_thu', { p_loc: { ngay: ky, tz: muiGio() } }).catch(() => null),   // 168: chưa có / không có quyền → không hiện khối Doanh thu
       cham('vh', () => rpc('admin_pt_van_hanh', { p_tz: muiGio() })),
       cham('cl', () => rpc('admin_pt_chien_luoc', { p_days: ky })),
       cham('sy', () => rpc('admin_system')),
-      cham('st', () => rpc('admin_pt_stories', { p_days: ky })),
+      STORIES_BAT ? cham('st', () => rpc('admin_pt_stories', { p_days: ky })) : null,
       cham('sk', () => rpc('admin_pt_su_kien', { p_days: ky })),
       cham('bb', () => rpc('admin_ban_be', { p_user: null, p_days: ky })),
     ]);
@@ -1407,7 +1410,7 @@
       try {
         const kq = await rpc('admin_resolve_appeal', { p_id: card.dataset.id, p_action: act, p_note: ans.note || null });
         card.style.opacity = '0.35';
-        toast(KQ[kq] || `${t('Kết quả')}: ${esc(String(kq))}`, typeof kq === 'string' && kq.startsWith('void_'));
+        toast(KQ[kq] || `${t('Kết quả')}: ${String(kq)}`, typeof kq === 'string' && kq.startsWith('void_'));
         refreshBadges();
       } catch (e) {
         card.querySelectorAll('button').forEach((x) => { x.disabled = false; });
@@ -2481,7 +2484,7 @@
     const chams = (rows || []).filter((r) => r.ten === 'feature_blocked');
     const dinh = Math.max(1, ...chams.map((r) => Number(r.so_luot) || 0));
     const khac = (rows || []).filter((r) => r.ten !== 'feature_blocked');
-    main.innerHTML = khung(`${t('Nhu cầu trả phí')}`, `${t('Trong')} ${state.solieu.ngay} ${t('ngày gần đây. Mỗi người · mỗi tính năng · mỗi giờ tính MỘT lượt, nên con số này là "bao nhiêu người khác nhau đã chạm vào", không phải số lần bấm. App hiện KHÔNG chặn gì và KHÔNG bán gì — đây chỉ là đo nhu cầu.')}`, `
+    main.innerHTML = khung(`${t('Nhu cầu trả phí')}`, `${t('Trong')} ${state.solieu.ngay} ${t('ngày gần đây. Mỗi người · mỗi tính năng · mỗi giờ tính MỘT lượt, nên con số này là "bao nhiêu người khác nhau đã chạm vào", không phải số lần bấm. Đây là các giới hạn trong app mà người dùng đã chạm tới.')}`, `
       <div class="row" style="justify-content:flex-end">
         <div class="chips" id="ngayChips">${[7, 30, 90].map((d) => `<button class="chip" data-d="${d}" aria-pressed="${state.solieu.ngay === d}">${d} ${t('ngày')}</button>`).join('')}</div>
       </div>
@@ -2492,7 +2495,7 @@
             <span class="bar"><i style="width:${Math.max(1, pct(Number(r.so_luot) || 0, dinh))}%"></i></span>
             <span class="n">${so(r.so_luot)}</span></div>`).join('')}</div>`
           : `<div class="hint">${t('Chưa có lượt nào. Hoặc chưa ai chạm tới giới hạn, hoặc bản app đang cài trên máy chưa có phần đo — phần đo thêm ở bản vá 049.')}</div>`}
-        <div class="hint" style="margin-top:10px">${t('Nếu sau 30 ngày mà bảng này gần như trống, đừng xây gói trả phí — tường phí sẽ không bán được gì. Đó là một kết luận có ích, không phải một thất bại.')}</div>
+        <div class="hint" style="margin-top:10px">${t('Đọc cùng số người mua HIMO Plus ở Số liệu → Doanh thu. Giới hạn nào nhiều người chạm mà ít người mua là chỗ nên xem lại lời mời nâng cấp.')}</div>
       </div>
       ${khac.length ? `<div class="card scrollx">
         <div class="sec"><h2>${t('Sự kiện khác')}</h2></div>
@@ -2530,7 +2533,7 @@
       </div>
       <div class="charts">${bieuDo(g.series, 'dang_ky', `${t('Đăng ký mới')}`)}${bieuDo(g.series, 'dau', `${t('Người mở app mỗi ngày')}`)}${bieuDo(g.series, 'tin', `${t('Tin nhắn')}`)}${bieuDo(g.series, 'bai', `${t('Bài đăng')}`)}${bieuDo(g.series, 'bao_cao', `${t('Báo cáo')}`)}</div>
       <div class="card">
-        <div class="sec"><h2>${t('Phễu: từ đăng ký đến trò chuyện thật')}</h2><span class="hint">${t('tính trên toàn bộ tài khoản')}</span></div>
+        <div class="sec"><h2>${t('Tình trạng mọi tài khoản')}</h2><span class="hint">${t('mọi tài khoản từ trước tới nay, các dòng không lồng nhau')}</span></div>
         <div class="funnel">${buoc.map(([ten, v]) => `<div class="fstep"><span>${esc(ten)}</span>
           <span class="bar"><i style="width:${Math.max(1, pct(Number(v) || 0, dinh))}%"></i></span>
           <span class="n">${so(v)} · ${pct(Number(v) || 0, dinh)}%</span></div>`).join('')}</div>
@@ -2799,9 +2802,9 @@
       <div class="card">
         <div class="sec"><h2>${t('Hàng chờ duyệt ảnh')}</h2></div>
         <div class="tiles">
-          <div class="tile"><div class="v">${so(hc.anh_ho_so)}</div><div class="l">${dem(ka.anh_ho_so, 'ảnh đại diện')}</div></div>
-          <div class="tile"><div class="v">${so(hc.bai)}</div><div class="l">${dem(ka.anh_bai, 'ảnh bài đăng')}</div></div>
-          <div class="tile"><div class="v">${so(hc.album)}</div><div class="l">${dem(ka.anh_album, 'ảnh album')}</div></div>
+          <div class="tile"><div class="v">${so(hc.anh_ho_so)}</div><div class="l">${dem(hc.anh_ho_so, 'ảnh đại diện')}</div></div>
+          <div class="tile"><div class="v">${so(hc.bai)}</div><div class="l">${dem(hc.bai, 'ảnh bài đăng')}</div></div>
+          <div class="tile"><div class="v">${so(hc.album)}</div><div class="l">${dem(hc.album, 'ảnh album')}</div></div>
           <div class="tile${hc.ket_qua_2h ? ' alert' : ''}"><div class="v">${so(hc.ket_qua_2h)}</div><div class="l">${t('kẹt quá 2 giờ')}</div></div>
         </div>
       </div>
@@ -2834,7 +2837,7 @@
         </div>
       </div>
       <div class="card scrollx">
-        <div class="sec"><h2>${t('Quản trị viên')}</h2><span class="hint">${t('thêm/bớt bằng SQL Editor — xem 06-Trang-quan-tri/README.md')}</span></div>
+        <div class="sec"><h2>${t('Quản trị viên')}</h2><span class="hint">${t('thêm hoặc bớt bằng SQL Editor, xem docs/ADMIN_ACCESS_065.md')}</span></div>
         <table class="tbl"><thead><tr><th>${t('Tên')}</th><th>${t('Ghi chú')}</th><th>${t('Từ')}</th><th>${t('Nhận đẩy')}</th></tr></thead>
         <tbody>${(sy.quan_tri || []).map((a) => `<tr><td><a href="#nguoidung/${a.id}">${esc(a.ten || a.id)}</a></td><td>${esc(a.ghi_chu || '')}</td>
           <td>${esc(fmtNgay(a.tu))}</td><td>${a.co_thong_bao ? `${t('có')}` : `<span style="color:var(--danger)">${t('không')}</span>`}</td></tr>`).join('')}</tbody></table>
@@ -3042,7 +3045,7 @@
       const ngay = Array.isArray(x.ngay) ? x.ngay : [];
       return `${tiles([[esc(tenCheDo[x.che_do] || x.che_do), t('Chế độ')], [esc(x.moi_truong), t('Môi trường')], [so(x.so_khoa), t('Khoá đã đăng ký')], [so(x.khoa_dung_7_ngay), t('Khoá dùng trong 7 ngày')]])}
         <div class="filters" role="group" aria-label="${esc(t('Chế độ'))}">${['tat', 'ghi_nhan', 'bat_buoc'].map((m) => `<button class="chip" data-ct="${m}" aria-pressed="${x.che_do === m}" ${x.la_owner ? '' : 'disabled'}>${tenCheDo[m]}</button>`).join('')}</div>
-        <div class="hint">${t('Chỉ owner đổi được (cần xác thực hai lớp). Thứ tự: Tắt → Chỉ ghi nhận (đếm, vẫn mở ảnh) → Bắt buộc. Chỉ chuyển sang Bắt buộc khi gốc Apple đã được ghim, bản 26 đã lên App Store và dòng "không kèm chứng thực" gần như bằng 0.')}</div>
+        <div class="hint">${t('Chỉ owner đổi được (cần xác thực hai lớp). Thứ tự: Tắt → Chỉ ghi nhận (đếm, vẫn mở ảnh) → Bắt buộc. Chỉ chuyển sang Bắt buộc khi gốc Apple đã được ghim, bản 1.6.0 đã lên App Store và dòng "không kèm chứng thực" gần như bằng 0.')}</div>
         <table class="tbl"><thead><tr><th>${t('Ngày (UTC)')}</th><th>${t('Kết quả')}</th><th class="num">${t('Số lần')}</th></tr></thead>
         <tbody>${ngay.length ? ngay.map((r) => `<tr><td>${esc(r.ngay)}</td><td>${CT_KET_QUA[r.ket_qua] ? esc(t(CT_KET_QUA[r.ket_qua])) : `<code>${esc(r.ket_qua)}</code>`}</td><td class="num">${so(r.so)}</td></tr>`).join('')
           : `<tr><td colspan="3"><div class="empty">${t('Chưa có lượt nào trong 14 ngày.')}</div></td></tr>`}</tbody></table>`;
