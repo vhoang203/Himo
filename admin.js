@@ -98,17 +98,23 @@
     const m = new Map();
     return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
   })();
+  // QT-1 (rà 15/12/2026): supabase-js mở BroadcastChannel(storageKey) và phát { event, session } (cả mã truy cập lẫn mã làm mới, kể cả sau
+  // bước hai lớp) cho MỌI trang cùng gốc đang nghe đúng tên đó. Tên cố định 'himo-admin' thì trang nào khác trên cùng gốc cũng nghe được.
+  // Nay: (1) tên khoá ngẫu nhiên 128 bit mỗi lần tải trang, chỉ nằm trong bộ nhớ trang này, và (2) đóng luôn kênh, vì phiên chỉ sống trong
+  // một thẻ nên không có gì để đồng bộ giữa các thẻ. (2) dựa vào tên thuộc tính của bản 2.115.0 đã ghim, (1) vẫn giữ khi (2) không còn khớp.
+  const khoaPhien = 'himo-admin-' + Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
   const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'himo-admin', storage: boNhoPhien },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: khoaPhien, storage: boNhoPhien },
   });
+  try { if (sb.auth.broadcastChannel) { sb.auth.broadcastChannel.close(); sb.auth.broadcastChannel = null; } } catch (e) { /* không có kênh thì thôi */ }
   // Rời trang (đóng thẻ, tải lại, điều hướng đi): thu hồi phiên ở máy chủ (refresh token hết dùng được), không chờ kết quả.
   window.addEventListener('pagehide', () => {
     try {
-      const s = JSON.parse(boNhoPhien.getItem('himo-admin') || 'null');
+      const s = JSON.parse(boNhoPhien.getItem(khoaPhien) || 'null');
       if (!s || !s.access_token) return;
       fetch(cfg.SUPABASE_URL + '/auth/v1/logout?scope=local', { method: 'POST', keepalive: true,
         headers: { apikey: cfg.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + s.access_token } }).catch(() => undefined);
-      boNhoPhien.removeItem('himo-admin');
+      boNhoPhien.removeItem(khoaPhien);
     } catch (e) { /* trang đang đóng — không có gì để báo */ }
   });
   // Trang quay lại từ bộ nhớ đệm lùi / tiến (bfcache) sau khi đã thu hồi phiên → tải lại để về màn đăng nhập.
